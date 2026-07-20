@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperGhostChat — Zero Readable Encryption</title>
+<meta name="description" content="AES-256-GCM encrypted. Per-message 256-bit keys. Even with full server access, ciphertext is unreadable without the decryption chain running in the user's browser.">
+<meta property="og:title" content="HyperGhostChat — Zero Readable Encryption">
+<meta property="og:description" content="Without your device, your messages are unreadable. Even with full server access. AES-256-GCM. Per-message keys.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{
+  --bg:#050508;--bg2:#0a0a12;--bg3:#101018;
+  --card:#0d0d18;--card2:#141425;
+  --border:#1e1e35;--border2:#2a2a48;
+  --text:#eeeef5;--text2:#b8b8d0;--muted:#5e5e78;
+  --purple:#7c3aed;--purple2:#a855f7;--purple3:#c084fc;
+  --purple-dim:rgba(124,58,237,.06);--purple-border:rgba(124,58,237,.15);
+  --green:#22c55e;--green-dim:rgba(34,197,94,.06);--green-border:rgba(34,197,94,.15);
+  --red:#ef4444;--red-dim:rgba(239,68,68,.06);
+  --cyan:#06b6d4;--cyan-dim:rgba(6,182,212,.06);
+  --blue:#3b82f6;--blue-dim:rgba(59,130,246,.06);
+  --amber:#f59e0b;--amber-dim:rgba(245,158,11,.06);
+  --pink:#ec4899;
+  --radius:18px;--radius-sm:12px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:16px}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;line-height:1.6}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+a{text-decoration:none;color:inherit}
+.container{max-width:1100px;margin:0 auto;padding:0 20px}
+
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes pulse{0%,100%{opacity:.1;transform:scale(1)}50%{opacity:.3;transform:scale(1.1)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes glow{0%,100%{box-shadow:0 0 20px rgba(124,58,237,.15)}50%{box-shadow:0 0 40px rgba(124,58,237,.3)}}
+
+.rv{opacity:0;transform:translateY(26px);transition:all .7s cubic-bezier(.22,1,.36,1)}.rv.vis{opacity:1;transform:translateY(0)}
+.rv-l{opacity:0;transform:translateX(-24px);transition:all .7s cubic-bezier(.22,1,.36,1)}.rv-l.vis{opacity:1;transform:translateX(0)}
+.rv-r{opacity:0;transform:translateX(24px);transition:all .7s cubic-bezier(.22,1,.36,1)}.rv-r.vis{opacity:1;transform:translateX(0)}
+
+.scroll-prog{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--purple),var(--cyan));z-index:200;width:0;transition:width .08s}
+
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:12px 0;transition:all .3s}
+.nav.scrolled{background:rgba(5,5,8,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--border)}
+.nav-in{display:flex;align-items:center;max-width:1100px;margin:0 auto;padding:0 20px;gap:20px}
+.nav-logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;flex-shrink:0}
+.nav-logo .ico{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--purple),var(--cyan));display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;box-shadow:0 2px 14px rgba(124,58,237,.3)}
+.nav-links{display:flex;gap:2px;flex:1;justify-content:center}
+.nav-links a{font-size:10px;font-weight:500;color:var(--muted);padding:5px 10px;border-radius:6px;transition:all .2s}
+.nav-links a:hover{color:var(--text);background:var(--purple-dim)}
+.nav-cta{font-size:11px;font-weight:700;padding:7px 16px;border-radius:8px;background:linear-gradient(135deg,var(--purple),var(--cyan));color:#fff;border:none;cursor:pointer;transition:all .2s;flex-shrink:0;display:inline-flex;align-items:center;gap:5px}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(124,58,237,.35)}
+.nav-burg{display:none;width:30px;height:30px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);font-size:13px;cursor:pointer;align-items:center;justify-content:center;flex-shrink:0}
+@media(max-width:840px){.nav-links{display:none;position:absolute;top:54px;left:10px;right:10px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:5px;flex-direction:column;z-index:50}.nav-links.open{display:flex}.nav-burg{display:flex}}
+
+.hero{min-height:100vh;display:flex;align-items:center;position:relative;overflow:hidden;padding:90px 0 80px}
+.hero-bg{position:absolute;inset:0}
+.hero-orb{position:absolute;border-radius:50%;filter:blur(110px)}
+.hero-orb-1{width:500px;height:500px;background:var(--purple);top:-180px;right:-120px;opacity:.1;animation:pulse 9s ease-in-out infinite}
+.hero-orb-2{width:350px;height:350px;background:var(--cyan);bottom:-120px;left:-80px;opacity:.06;animation:pulse 11s ease-in-out infinite 3s}
+.hero-orb-3{width:180px;height:180px;background:var(--green);top:45%;left:42%;opacity:.04;animation:pulse 8s ease-in-out infinite 1.5s}
+.hero-noise{position:absolute;inset:0;opacity:.02;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(124,58,237,.012) 1px,transparent 1px),linear-gradient(90deg,rgba(124,58,237,.012) 1px,transparent 1px);background-size:48px 48px}
+.hero-in{position:relative;z-index:2;display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--green);background:var(--green-dim);border:1px solid var(--green-border);padding:4px 12px;border-radius:100px;margin-bottom:18px}
+.hero-h1{font-size:clamp(28px,5vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.04em;margin-bottom:16px}
+.hero-h1 .g1{background:linear-gradient(135deg,var(--purple2),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-h1 .g2{color:var(--muted);font-weight:400;font-size:.48em;display:block;margin-top:10px;line-height:1.6}
+.hero-p{font-size:14px;color:var(--muted);line-height:1.75;margin-bottom:24px;max-width:440px}
+.hero-btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn-p{display:inline-flex;align-items:center;gap:6px;padding:11px 24px;border-radius:9px;font-size:12px;font-weight:700;background:linear-gradient(135deg,var(--purple),var(--cyan));color:#fff;border:none;cursor:pointer;transition:all .25s;box-shadow:0 4px 18px rgba(124,58,237,.25)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(124,58,237,.4)}
+.btn-s{display:inline-flex;align-items:center;gap:6px;padding:11px 24px;border-radius:9px;font-size:12px;font-weight:600;background:transparent;color:var(--text);border:1px solid var(--border2);cursor:pointer;transition:all .25s}
+.btn-s:hover{border-color:var(--purple2);background:var(--purple-dim);transform:translateY(-2px)}
+.btn-ig{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:9px;font-size:11px;font-weight:600;background:linear-gradient(135deg,#f09433,#dc2743);color:#fff;border:none;cursor:pointer;transition:all .25s;margin-top:10px}
+.btn-ig:hover{transform:translateY(-2px);box-shadow:0 5px 18px rgba(220,39,67,.25)}
+.hero-stats{display:flex;gap:24px;margin-top:28px;flex-wrap:wrap}
+.hero-st .n{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--purple2),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-st .l{font-size:8px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+
+.hero-vis{position:relative;display:flex;align-items:center;justify-content:center}
+.hero-phone{width:220px;height:440px;background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden;position:relative;box-shadow:0 0 40px rgba(124,58,237,.08),0 24px 48px rgba(0,0,0,.5);animation:float 6s ease-in-out infinite}
+.hero-phone::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(124,58,237,.006) 3px,rgba(124,58,237,.006) 4px);pointer-events:none;z-index:3}
+.hp-notch{width:68px;height:16px;background:var(--bg);border-radius:0 0 8px 8px;margin:0 auto;position:relative;z-index:2}
+.hp-screen{padding:5px;display:flex;flex-direction:column;height:calc(100% - 16px)}
+.hp-hdr{display:flex;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--border);margin-bottom:3px}
+.hp-hdr .av{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--purple2));display:flex;align-items:center;justify-content:center;font-size:5px;color:#fff}
+.hp-hdr .nm{font-size:6.5px;font-weight:700;flex:1}
+.hp-hdr .en{font-size:4.5px;color:var(--green);display:flex;align-items:center;gap:1px}
+.hp-chat{flex:1;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.hp-b{padding:3px 6px;border-radius:5px;font-size:6.5px;max-width:78%;line-height:1.3;animation:fadeUp .4s ease both}
+.hp-b.m{background:rgba(124,58,237,.1);align-self:flex-end;border-bottom-right-radius:1px}
+.hp-b.o{background:var(--bg2);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:1px}
+.hp-b .tag{font-size:3.5px;color:var(--red);display:flex;align-items:center;gap:1px;margin-top:1px}
+.hp-b .tm{font-size:3.5px;color:var(--muted);margin-top:1px;display:block;text-align:right}
+.hp-typing{display:flex;gap:2px;padding:3px 6px;align-self:flex-start}
+.hp-typing span{width:2.5px;height:2.5px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.hp-typing span:nth-child(2){animation-delay:.2s}
+.hp-typing span:nth-child(3){animation-delay:.4s}
+.hfc{position:absolute;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;display:flex;align-items:center;gap:5px;font-size:7.5px;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:float 5s ease-in-out infinite;white-space:nowrap}
+.hfc i{font-size:10px}
+.hfc1{top:20px;left:-20px}.hfc1 i{color:var(--red)}
+.hfc2{bottom:50px;right:-12px;animation-delay:1.8s}.hfc2 i{color:var(--cyan)}
+.hfc3{top:140px;right:-24px;animation-delay:3s}.hfc3 i{color:var(--purple2)}
+@media(max-width:840px){.hero-in{grid-template-columns:1fr;text-align:center}.hero-p,.hero-btns{margin-left:auto;margin-right:auto}.hero-stats{justify-content:center}.hero-vis{display:none}}
+
+.marquee-sec{padding:20px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+.marquee-trk{display:flex;gap:36px;animation:marquee 40s linear infinite;width:max-content}
+.marquee-it{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:600;color:var(--muted);flex-shrink:0}
+.marquee-it i{font-size:12px;color:var(--purple2);opacity:.3}
+
+.sec{padding:80px 0;position:relative}
+.sec-label{display:inline-flex;align-items:center;gap:6px;font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;padding:4px 12px;border-radius:100px;margin-bottom:16px}
+.sec-label.red{color:var(--red);background:var(--red-dim);border:1px solid rgba(239,68,68,.12)}
+.sec-label.purple{color:var(--purple3);background:var(--purple-dim);border:1px solid var(--purple-border)}
+.sec-label.green{color:var(--green);background:var(--green-dim);border:1px solid var(--green-border)}
+.sec-label.cyan{color:var(--cyan);background:var(--cyan-dim);border:1px solid rgba(6,182,212,.12)}
+.sec-t{font-size:clamp(22px,4vw,40px);font-weight:800;line-height:1.08;letter-spacing:-.03em;margin-bottom:12px}
+.sec-t .g{background:linear-gradient(135deg,var(--purple2),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sec-d{font-size:14px;color:var(--muted);max-width:520px;line-height:1.7}
+.tc{text-align:center}.ma{margin-left:auto;margin-right:auto}
+.div{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:0 auto;max-width:200px}
+
+/* Truth Box */
+.truth-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:32px;position:relative;overflow:hidden}
+.truth-box::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(239,68,68,.03),transparent);pointer-events:none}
+.truth-statement{font-size:clamp(16px,2.8vw,26px);font-weight:800;line-height:1.3;position:relative;z-index:1;margin-bottom:24px;text-align:center}
+.truth-statement .hl{background:linear-gradient(135deg,var(--red),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.truth-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative;z-index:1}
+.truth-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;text-align:center;transition:all .3s}
+.truth-item:hover{border-color:var(--border2);transform:translateY(-2px)}
+.truth-item .ti-icon{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;margin:0 auto 8px}
+.truth-item .ti-icon.red{background:var(--red-dim);color:var(--red)}
+.truth-item .ti-icon.green{background:var(--green-dim);color:var(--green)}
+.truth-item h4{font-size:10px;font-weight:700;margin-bottom:3px}
+.truth-item p{font-size:9px;color:var(--muted);line-height:1.5}
+@media(max-width:640px){.truth-grid{grid-template-columns:1fr}}
+
+/* Encryption Flow */
+.flow-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-top:28px;overflow:hidden;position:relative}
+.flow-box::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(124,58,237,.02),transparent);pointer-events:none}
+.flow-pipeline{display:flex;align-items:stretch;gap:0;position:relative;z-index:1;overflow-x:auto;padding-bottom:4px}
+.flow-step{flex:1;min-width:130px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 10px}
+.flow-step .fs-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;margin-bottom:8px;transition:transform .3s}
+.flow-step:hover .fs-icon{transform:scale(1.1)}
+.flow-step .fs-icon.c1{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border)}
+.flow-step .fs-icon.c2{background:var(--purple-dim);color:var(--purple2);border:1px solid var(--purple-border)}
+.flow-step .fs-icon.c3{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(6,182,212,.12)}
+.flow-step .fs-icon.c4{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,158,11,.12)}
+.flow-step .fs-icon.c5{background:var(--red-dim);color:var(--red);border:1px solid rgba(239,68,68,.12)}
+.flow-step h4{font-size:9.5px;font-weight:700;margin-bottom:3px;white-space:nowrap}
+.flow-step p{font-size:8px;color:var(--muted);line-height:1.45}
+.flow-arrow{display:flex;align-items:center;justify-content:center;color:var(--border2);font-size:13px;flex-shrink:0;padding:0 2px;min-width:24px}
+@media(max-width:700px){.flow-pipeline{flex-direction:column;align-items:center}.flow-arrow{transform:rotate(90deg);min-width:auto;padding:4px 0}}
+
+/* Showcase layouts */
+.show{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:32px}
+.show-vis .mock{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 0 32px rgba(124,58,237,.05),0 16px 40px rgba(0,0,0,.4)}
+.mock-bar{display:flex;align-items:center;gap:5px;padding:9px 12px;border-bottom:1px solid var(--border)}
+.mock-dot{width:7px;height:7px;border-radius:50%}.mock-dot.r{background:#ef4444}.mock-dot.y{background:#f59e0b}.mock-dot.g{background:#22c55e}
+.mock-body{padding:14px;font-size:9px;color:var(--muted);line-height:1.8}
+.show-list{display:flex;flex-direction:column;gap:8px}
+.show-item{display:flex;gap:10px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);transition:all .3s}
+.show-item:hover{border-color:var(--border2);background:var(--card2)}
+.show-item .si-ico{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.show-item h4{font-size:10px;font-weight:700;margin-bottom:2px}
+.show-item p{font-size:9px;color:var(--muted);line-height:1.5}
+.show.rev .show-vis{order:2}.show.rev .show-list{order:1}
+@media(max-width:840px){.show{grid-template-columns:1fr}.show.rev .show-vis,.show.rev .show-list{order:unset}}
+
+/* Feature Grid */
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:28px}
+.fcard{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 16px;transition:all .3s;position:relative;overflow:hidden}
+.fcard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--purple2),transparent);opacity:0;transition:opacity .3s}
+.fcard:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.fcard:hover::before{opacity:1}
+.fi{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;margin-bottom:10px}
+.fi.g{background:var(--green-dim);color:var(--green)}
+.fi.p{background:var(--purple-dim);color:var(--purple2)}
+.fi.c{background:var(--cyan-dim);color:var(--cyan)}
+.fi.b{background:var(--blue-dim);color:var(--blue)}
+.fi.a{background:var(--amber-dim);color:var(--amber)}
+.fi.r{background:var(--red-dim);color:var(--red)}
+.fi.pk{background:rgba(236,72,153,.06);color:var(--pink)}
+.fcard h3{font-size:11px;font-weight:700;margin-bottom:3px}
+.fcard p{font-size:9px;color:var(--muted);line-height:1.5}
+@media(max-width:840px){.fgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.fgrid{grid-template-columns:1fr}}
+
+/* Can vs Cannot */
+.cvnc{margin-top:28px;display:flex;flex-direction:column;gap:0}
+.cvnc-header{display:grid;grid-template-columns:1fr 100px 1fr;background:var(--card2);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;padding:12px 18px;align-items:center}
+.cvnc-header span{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.cvnc-header .mid{text-align:center}
+.cvnc-row{display:grid;grid-template-columns:1fr 100px 1fr;background:var(--card);border:1px solid var(--border);border-top:none;transition:all .3s;align-items:stretch}
+.cvnc-row:last-child{border-radius:0 0 var(--radius) var(--radius)}
+.cvnc-row:hover{background:var(--card2);border-color:var(--border2)}
+.cvnc-have{padding:14px 18px;display:flex;align-items:center;gap:10px}
+.cvnc-have .chip{font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:600;color:var(--text);background:var(--bg2);border:1px solid var(--border);padding:5px 10px;border-radius:6px;white-space:nowrap}
+.cvnc-mid{display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.cvnc-mid .si{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px}
+.cvnc-mid .si.safe{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border)}
+.cvnc-mid .si.danger{background:var(--red-dim);color:var(--red);border:1px solid rgba(239,68,68,.15)}
+.cvnc-mid .si.warn{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,158,11,.15)}
+.cvnc-do{padding:14px 18px;display:flex;flex-direction:column;justify-content:center}
+.cvnc-do .dt{font-size:10.5px;font-weight:700;margin-bottom:2px}
+.cvnc-do .dt.safe{color:var(--green)}.cvnc-do .dt.danger{color:var(--red)}.cvnc-do .dt.warn{color:var(--amber)}
+.cvnc-do .dd{font-size:9px;color:var(--muted);line-height:1.5}
+@media(max-width:700px){
+  .cvnc-header{display:none}
+  .cvnc-row{grid-template-columns:1fr;border-radius:var(--radius-sm)!important;margin-bottom:4px;border:1px solid var(--border)}
+  .cvnc-have{border-bottom:1px solid var(--border);padding:10px 14px}
+  .cvnc-mid{border:none;justify-content:flex-start;padding:0 14px;gap:8px;align-items:center}
+  .cvnc-do{padding:10px 14px}
+}
+
+/* Comparison Table */
+.comp-wrap{margin-top:28px;overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);background:var(--card)}
+.comp-table{width:100%;border-collapse:collapse;min-width:640px}
+.comp-table thead th{padding:14px 18px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);text-align:left;border-bottom:1px solid var(--border);background:var(--bg2)}
+.comp-table thead th.hgc{position:relative;background:linear-gradient(135deg,rgba(124,58,237,.06),rgba(6,182,212,.03))}
+.comp-table thead th.hgc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--purple),var(--cyan))}
+.comp-table thead th .hgc-n{font-size:12px;font-weight:800;color:var(--text);display:block;margin-top:3px;text-transform:none;letter-spacing:0;background:linear-gradient(135deg,var(--purple2),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.comp-table tbody tr{transition:background .2s}
+.comp-table tbody tr:hover{background:rgba(124,58,237,.02)}
+.comp-table tbody td{padding:12px 18px;font-size:11.5px;border-bottom:1px solid rgba(30,30,53,.5);color:var(--text2);vertical-align:middle}
+.comp-table tbody tr:last-child td{border-bottom:none}
+.comp-table tbody td.feat{font-size:11.5px;font-weight:600;color:var(--text)}
+.comp-table .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:10.5px;font-weight:600;white-space:nowrap}
+.comp-table .badge.g{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border)}
+.comp-table .badge.a{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,158,11,.12)}
+.comp-table .badge.r{background:var(--red-dim);color:var(--red);border:1px solid rgba(239,68,68,.12)}
+.comp-table .badge i{font-size:10px}
+.comp-table .hgc-cell{background:linear-gradient(135deg,rgba(124,58,237,.02),rgba(6,182,212,.01))}
+.comp-table .hl-row td.feat{color:var(--purple2)}
+
+/* Code Block */
+.code-blk{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;margin-top:12px}
+.code-hd{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.code-hd span{font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.code-bd{padding:12px;font-family:'JetBrains Mono',monospace;font-size:9px;line-height:1.8;color:var(--text2);overflow-x:auto}
+.code-bd .kw{color:var(--purple2)}.code-bd .str{color:var(--cyan)}.code-bd .fn{color:var(--blue)}.code-bd .cm{color:var(--muted);font-style:italic}.code-bd .num{color:var(--amber)}
+
+/* Demo */
+.demo-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-top:28px;position:relative;overflow:hidden}
+.demo-box::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(124,58,237,.02),transparent);pointer-events:none}
+.demo-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative;z-index:1}
+.demo-step{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;text-align:center}
+.demo-step .ds-num{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--cyan));display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;margin:0 auto 8px}
+.demo-step h4{font-size:9px;font-weight:700;margin-bottom:6px}
+.demo-step .ds-output{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px;font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted);min-height:36px;word-break:break-all;line-height:1.4;text-align:left}
+.demo-step .ds-output.ok{color:var(--green);border-color:var(--green-border)}
+.demo-step button{margin-top:6px;padding:5px 12px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:9px;font-weight:600;border-radius:6px;cursor:pointer;transition:all .2s;font-family:'Outfit',sans-serif}
+.demo-step button:hover{border-color:var(--green);background:var(--green-dim)}
+.demo-step button:disabled{opacity:.3;cursor:not-allowed}
+.demo-result{margin-top:14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;font-family:'JetBrains Mono',monospace;font-size:8.5px;line-height:1.7;position:relative;z-index:1;display:none}
+.demo-result.show{display:block}
+.demo-result .dr-label{font-family:'Outfit',sans-serif;font-size:8px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+@media(max-width:640px){.demo-steps{grid-template-columns:1fr}}
+
+/* CTA */
+.cta-box{background:linear-gradient(135deg,rgba(124,58,237,.05),rgba(6,182,212,.025));border:1px solid var(--purple-border);border-radius:20px;padding:48px 32px;text-align:center;position:relative;overflow:hidden}
+.cta-box::before{content:'';position:absolute;width:220px;height:220px;background:var(--purple);border-radius:50%;filter:blur(100px);opacity:.05;top:-70px;right:-40px}
+.cta-box h2{font-size:clamp(20px,3vw,32px);font-weight:900;margin-bottom:8px;position:relative;z-index:1}
+.cta-box p{font-size:13px;color:var(--muted);margin-bottom:22px;max-width:420px;margin-left:auto;margin-right:auto;position:relative;z-index:1;line-height:1.7}
+.cta-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;position:relative;z-index:1}
+
+/* Footer */
+.footer{border-top:1px solid var(--border);padding:32px 0 18px}
+.footer-in{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.footer-in span{font-size:11px;color:var(--muted)}
+.footer-links{display:flex;gap:16px}
+.footer-links a{font-size:11px;color:var(--muted);transition:color .2s}
+.footer-links a:hover{color:var(--purple2)}
+.footer-links a.ig:hover{color:#dc2743}
+
+/* Toast */
+.toast{position:fixed;bottom:18px;right:18px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:11px;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:999;transform:translateY(60px);opacity:0;transition:all .4s cubic-bezier(.22,1,.36,1);display:flex;align-items:center;gap:7px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast i{color:var(--green)}
+
+@media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+</style>
+</head>
+<body>
+
+<div class="scroll-prog" id="scrollProg"></div>
+
+<nav class="nav" id="nav">
+<div class="nav-in">
+  <a href="#" class="nav-logo"><div class="ico"><i class="fas fa-ghost"></i></div>HyperGhostChat</a>
+  <div class="nav-links" id="navLinks">
+    <a href="#zero">Zero Readable</a>
+    <a href="#how">How It Works</a>
+    <a href="#features">Features</a>
+    <a href="#cipher">Cipher Analysis</a>
+    <a href="#proof">Live Proof</a>
+    <a href="#compare">Compare</a>
+  </div>
+  <a href="https://aswinxks.github.io/HYPERGHOSTCHATAPP-/" target="_blank" class="nav-cta"><i class="fas fa-arrow-right"></i> Launch</a>
+  <button class="nav-burg" onclick="document.getElementById('navLinks').classList.toggle('open')" aria-label="Menu"><i class="fas fa-bars"></i></button>
+</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+<div class="hero-bg">
+  <div class="hero-orb hero-orb-1"></div>
+  <div class="hero-orb hero-orb-2"></div>
+  <div class="hero-orb hero-orb-3"></div>
+  <div class="hero-noise"></div>
+  <div class="hero-grid"></div>
+</div>
+<div class="container">
+<div class="hero-in">
+  <div>
+    <div class="hero-badge"><i class="fas fa-shield-halved"></i> Zero Readable</div>
+    <h1 class="hero-h1">
+      Even With Full Server<br>
+      <span class="g1">Nobody Can Read</span>
+      <span class="g2">Not the server admin. Not any hacker. Not any agency. Without your device with the app open — the ciphertext is mathematically impossible to decrypt. That's not marketing. That's how the encryption chain works.</span>
+    </h1>
+    <p class="hero-p">AES-256-GCM. Per-message 256-bit keys. Two-layer encryption. The same Web Crypto API your browser uses for TLS — now protecting your messages before they ever reach the server.</p>
+    <div class="hero-btns">
+      <a href="https://aswinxks.github.io/HYPERGHOSTCHAT/" target="_blank" class="btn-p"><i class="fas fa-arrow-right"></i> Launch App</a>
+      <button class="btn-s" onclick="document.getElementById('cipher').scrollIntoView({behavior:'smooth'})"><i class="fas fa-table"></i> Cipher Analysis</button>
+    </div>
+    <div style="margin-top:10px">
+      <a href="https://www.instagram.com/hydraxff_yt/" target="_blank" class="btn-ig"><i class="fab fa-instagram"></i> @hydraxff_yt</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-st"><div class="n">AES-256</div><div class="l">GCM Encryption</div></div>
+      <div class="hero-st"><div class="n">256-bit</div><div class="l">Per-Message Key</div></div>
+      <div class="hero-st"><div class="n">2-Layer</div><div class="l">Encryption Chain</div></div>
+      <div class="hero-st"><div class="n">Web Crypto</div><div class="l">Browser Native</div></div>
+    </div>
+  </div>
+  <div class="hero-vis">
+    <div class="hfc hfc1"><i class="fas fa-server"></i> Server Sees Nothing</div>
+    <div class="hfc hfc2"><i class="fas fa-key"></i> Key Never Plaintext</div>
+    <div class="hfc hfc3"><i class="fas fa-lock"></i> Ciphertext Only</div>
+    <div class="hero-phone">
+      <div class="hp-notch"></div>
+      <div class="hp-screen">
+        <div class="hp-hdr">
+          <div class="av"><i class="fas fa-ghost"></i></div>
+          <div class="nm">Alice</div>
+          <div class="en"><i class="fas fa-lock"></i> E2E</div>
+        </div>
+        <div class="hp-chat">
+          <div class="hp-b o">meet at 7?<span class="tag"><i class="fas fa-ban"></i> unreadable on server</span><span class="tm">9:41</span></div>
+          <div class="hp-b m">sure<span class="tag"><i class="fas fa-ban"></i> unreadable on server</span><span class="tm">9:41</span></div>
+          <div class="hp-b o">usual spot<span class="tag"><i class="fas fa-ban"></i> unreadable on server</span><span class="tm">9:42</span></div>
+          <div class="hp-b m">on my way<span class="tag"><i class="fas fa-ban"></i> unreadable on server</span><span class="tm">9:42</span></div>
+          <div class="hp-typing"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-sec">
+<div class="marquee-trk">
+  <div class="marquee-it"><i class="fas fa-ban"></i> Zero Readable</div>
+  <div class="marquee-it"><i class="fas fa-key"></i> Per-Message Keys</div>
+  <div class="marquee-it"><i class="fas fa-layer-group"></i> 2-Layer Encrypt</div>
+  <div class="marquee-it"><i class="fas fa-database"></i> Ciphertext Only Storage</div>
+  <div class="marquee-it"><i class="fas fa-lock"></i> AES-256-GCM</div>
+  <div class="marquee-it"><i class="fas fa-microchip"></i> Web Crypto API</div>
+  <div class="marquee-it"><i class="fas fa-user-plus"></i> No Phone Number</div>
+  <div class="marquee-it"><i class="fas fa-server"></i> Self-Hosted</div>
+  <div class="marquee-it"><i class="fas fa-ban"></i> Zero Readable</div>
+  <div class="marquee-it"><i class="fas fa-key"></i> Per-Message Keys</div>
+  <div class="marquee-it"><i class="fas fa-layer-group"></i> 2-Layer Encrypt</div>
+  <div class="marquee-it"><i class="fas fa-database"></i> Ciphertext Only Storage</div>
+  <div class="marquee-it"><i class="fas fa-lock"></i> AES-256-GCM</div>
+  <div class="marquee-it"><i class="fas fa-microchip"></i> Web Crypto API</div>
+</div>
+</div>
+
+<!-- ZERO READABLE -->
+<section class="sec" id="zero">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label red"><i class="fas fa-ban"></i> The Honest Truth</div>
+    <h2 class="sec-t">Zero Readable.<br><span class="g">What That Actually Means.</span></h2>
+    <p class="sec-d ma">This isn't marketing. Follow the encryption chain and see for yourself.</p>
+  </div>
+  <div class="truth-box rv" style="margin-top:28px">
+    <div class="truth-statement">
+      Even with <span class="hl">full server admin access</span>, even for <span class="hl">any hacker or agency</span> — your messages are <span class="hl">completely unreadable</span>. The server stores ciphertext + encrypted keys. Without the decryption chain running in the user's browser, it's mathematically impossible.
+    </div>
+    <div class="truth-grid">
+      <div class="truth-item">
+        <div class="ti-icon red"><i class="fas fa-server"></i></div>
+        <h4>Full Server Access</h4>
+        <p>Server has: encrypted message + encrypted per-message key. The per-message key is itself encrypted with the user's key. You need the user's browser to chain the decryption.</p>
+      </div>
+      <div class="truth-item">
+        <div class="ti-icon red"><i class="fas fa-user-secret"></i></div>
+        <h4>Any Agency / Hacker</h4>
+        <p>Same result. They can download every byte from Firebase. It's all encrypted. Without running the decryption chain in the user's browser session, the data is useless.</p>
+      </div>
+      <div class="truth-item">
+        <div class="ti-icon green"><i class="fas fa-mobile-screen"></i></div>
+        <h4>Only The User's Device</h4>
+        <p>The decryption chain — import user key → decrypt per-message key → decrypt message — only runs when the user opens the app in their browser. That's the only place plaintext exists.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- HOW IT WORKS -->
+<section class="sec" id="how">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label green"><i class="fas fa-diagram-project"></i> The Encryption Chain</div>
+    <h2 class="sec-t">Why Server Access<br><span class="g">Doesn't Matter</span></h2>
+    <p class="sec-d ma">The server stores encrypted data. The decryption chain only exists in the user's browser. Here's exactly how.</p>
+  </div>
+  <div class="flow-box rv">
+    <div class="flow-pipeline">
+      <div class="flow-step">
+        <div class="fs-icon c1"><i class="fas fa-key"></i></div>
+        <h4>Generate Msg Key</h4>
+        <p>Random 256-bit AES key created for this single message</p>
+      </div>
+      <div class="flow-arrow"><i class="fas fa-chevron-right"></i></div>
+      <div class="flow-step">
+        <div class="fs-icon c2"><i class="fas fa-lock"></i></div>
+        <h4>Encrypt Message</h4>
+        <p>Plaintext → AES-256-GCM → ciphertext (unreadable)</p>
+      </div>
+      <div class="flow-arrow"><i class="fas fa-chevron-right"></i></div>
+      <div class="flow-step">
+        <div class="fs-icon c3"><i class="fas fa-layer-group"></i></div>
+        <h4>Encrypt the Key</h4>
+        <p>Per-message key encrypted with recipient's user key (Layer 2)</p>
+      </div>
+      <div class="flow-arrow"><i class="fas fa-chevron-right"></i></div>
+      <div class="flow-step">
+        <div class="fs-icon c4"><i class="fas fa-cloud-arrow-up"></i></div>
+        <h4>Server Stores</h4>
+        <p>Only: encrypted msg + encrypted key. No plaintext anywhere.</p>
+      </div>
+      <div class="flow-arrow"><i class="fas fa-chevron-right"></i></div>
+      <div class="flow-step">
+        <div class="fs-icon c5"><i class="fas fa-mobile-screen"></i></div>
+        <h4>Browser Decrypts</h4>
+        <p>Import user key → decrypt msg key → decrypt message. User device only.</p>
+      </div>
+    </div>
+    <div class="code-blk" style="margin-top:18px">
+      <div class="code-hd"><span>from app source — encryption-flow.js</span></div>
+      <div class="code-bd">
+<span class="cm">// What the server actually stores:</span>
+{
+  <span class="str">"msg"</span>:  <span class="str">"aGVsbG8gd29ybGQ..."</span>,   <span class="cm">// ← AES-256-GCM ciphertext (unreadable)</span>
+  <span class="str">"key"</span>:  <span class="str">"U2FsdGVkX1+vup..."</span>,   <span class="cm">// ← per-message key, ENCRYPTED with user key</span>
+  <span class="str">"from"</span>: <span class="str">"uid-abc123"</span>,
+  <span class="str">"to"</span>:   <span class="str">"uid-xyz789"</span>
+}
+
+<span class="cm">// To read "msg", attacker needs to:</span>
+<span class="cm">// 1. Decrypt "key" using recipient's user key   ← needs user's browser</span>
+<span class="cm">// 2. Use decrypted key to decrypt "msg"         ← needs step 1 first</span>
+<span class="cm">// 3. Server has NEITHER plaintext key            ← chain is broken</span>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- FEATURES -->
+<section class="sec" id="features">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label purple"><i class="fas fa-list-check"></i> Complete Features</div>
+    <h2 class="sec-t">Everything The App<br><span class="g">Actually Does</span></h2>
+  </div>
+  <div class="fgrid rv">
+    <div class="fcard"><div class="fi g"><i class="fas fa-lock"></i></div><h3>AES-256-GCM</h3><p>NIST-approved 256-bit authenticated encryption. Random 12-byte IV per message. Tamper detection built-in.</p></div>
+    <div class="fcard"><div class="fi p"><i class="fas fa-key"></i></div><h3>Per-Message Keys</h3><p>Every message gets a fresh random 256-bit AES key. One message compromise doesn't affect others.</p></div>
+    <div class="fcard"><div class="fi c"><i class="fas fa-layer-group"></i></div><h3>2-Layer Encryption</h3><p>Message encrypted with per-message key. Per-message key encrypted with user key. Double locked.</p></div>
+    <div class="fcard"><div class="fi b"><i class="fas fa-microchip"></i></div><h3>Web Crypto API</h3><p>Browser-native crypto engine. Same API that handles TLS for every HTTPS website you visit.</p></div>
+    <div class="fcard"><div class="fi g"><i class="fas fa-database"></i></div><h3>Encrypted-Only Storage</h3><p>Only ciphertext in Firebase. Plaintext exists only in browser RAM during display.</p></div>
+    <div class="fcard"><div class="fi a"><i class="fas fa-fingerprint"></i></div><h3>Key Verification</h3><p>SHA-256 fingerprint comparison to verify you're talking to the right person.</p></div>
+    <div class="fcard"><div class="fi c"><i class="fas fa-user-plus"></i></div><h3>Friend Requests</h3><p>Mutual consent before messaging. Send, accept, or decline requests.</p></div>
+    <div class="fcard"><div class="fi p"><i class="fas fa-circle-dot"></i></div><h3>Live Status</h3><p>Real-time online/offline indicators with last-seen timestamps.</p></div>
+    <div class="fcard"><div class="fi r"><i class="fas fa-life-ring"></i></div><h3>Emergency Help</h3><p>One-time message to official channel. Auto-locks after use.</p></div>
+    <div class="fcard"><div class="fi a"><i class="fas fa-bullhorn"></i></div><h3>Admin Broadcasts</h3><p>Push announcements with per-user read tracking.</p></div>
+    <div class="fcard"><div class="fi b"><i class="fas fa-paperclip"></i></div><h3>File Sharing</h3><p>Send images and files up to 5MB with preview support.</p></div>
+    <div class="fcard"><div class="fi g"><i class="fas fa-download"></i></div><h3>Chat Export</h3><p>Download conversations as JSON files for local backup.</p></div>
+    <div class="fcard"><div class="fi p"><i class="fas fa-server"></i></div><h3>Self-Hosted</h3><p>Connect to your own Firebase project. Your infrastructure, your control.</p></div>
+    <div class="fcard"><div class="fi c"><i class="fas fa-user-shield"></i></div><h3>Admin Controls</h3><p>Ban system, chat toggle, file transfer toggle, per-user management.</p></div>
+    <div class="fcard"><div class="fi a"><i class="fas fa-user-plus"></i></div><h3>No Phone Number</h3><p>Username-based accounts. No SIM, no phone number, no personal data required.</p></div>
+    <div class="fcard"><div class="fi b"><i class="fas fa-robot"></i></div><h3>Content Detection</h3><p>Local pattern-matching for content categories. Runs entirely in browser.</p></div>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- CIPHER ANALYSIS -->
+<section class="sec" id="cipher">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label purple"><i class="fas fa-shield-halved"></i> Cipher Analysis</div>
+    <h2 class="sec-t">What They Have<br><span class="g">vs What They Can Do</span></h2>
+    <p class="sec-d ma">Different pieces of data yield different outcomes. Here's exactly what happens with AES-256-GCM in the 2-layer system.</p>
+  </div>
+
+  <div class="cvnc rv">
+    <div class="cvnc-header">
+      <span><i class="fas fa-database" style="margin-right:4px;opacity:.4"></i> What They Have</span>
+      <span class="mid">Status</span>
+      <span><i class="fas fa-eye" style="margin-right:4px;opacity:.4"></i> What They Can Do</span>
+    </div>
+    <div class="cvnc-row">
+      <div class="cvnc-have"><span class="chip">Encrypted msg + Encrypted key</span></div>
+      <div class="cvnc-mid"><div class="si safe"><i class="fas fa-lock"></i></div></div>
+      <div class="cvnc-do"><div class="dt safe">Nothing — Mathematically Impossible</div><div class="dd">The per-message key is encrypted. Without decrypting it first, the message ciphertext is unbreakable. AES-256 with no key = billions of years to brute force.</div></div>
+    </div>
+    <div class="cvnc-row">
+      <div class="cvnc-have"><span class="chip">Encrypted msg + Encrypted key + IV</span></div>
+      <div class="cvnc-mid"><div class="si safe"><i class="fas fa-lock"></i></div></div>
+      <div class="cvnc-do"><div class="dt safe">Still Nothing — IV Is Public By Design</div><div class="dd">The IV/nonce is random per message and meant to be public. Knowing it gives zero advantage for decryption. The key is still encrypted.</div></div>
+    </div>
+    <div class="cvnc-row">
+      <div class="cvnc-have"><span class="chip">Encrypted msg + Decrypted per-msg key</span></div>
+      <div class="cvnc-mid"><div class="si danger"><i class="fas fa-unlock"></i></div></div>
+      <div class="cvnc-do"><div class="dt danger">Read That Message</div><div class="dd">They have the key and the ciphertext. That one message is readable. This is exactly what the 2-layer system prevents — the key itself is encrypted.</div></div>
+    </div>
+    <div class="cvnc-row">
+      <div class="cvnc-have"><span class="chip">Full Firebase database dump</span></div>
+      <div class="cvnc-mid"><div class="si safe"><i class="fas fa-lock"></i></div></div>
+      <div class="cvnc-do"><div class="dt safe">Nothing — All Keys Are Encrypted</div><div class="dd">Every single per-message key is locked behind the user's key. You'd need to decrypt each one individually. Without the user's browser, you can't.</div></div>
+    </div>
+    <div class="cvnc-row">
+      <div class="cvnc-have"><span class="chip">Quantum Computer (future)</span></div>
+      <div class="cvnc-mid"><div class="si warn"><i class="fas fa-atom"></i></div></div>
+      <div class="cvnc-do"><div class="dt warn">Eventually — 10-20+ Years Out</div><div class="dd">AES-256 is quantum-resistant. Even with Grover's algorithm, it reduces to 2^128 security — still impossible. The key distribution (not ECDH) is less vulnerable to Shor's algorithm.</div></div>
+    </div>
+  </div>
+
+  <div class="show rv" style="margin-top:40px">
+    <div class="show-list rv-l">
+      <div class="sec-label green"><i class="fas fa-check-circle"></i> Why AES-256-GCM</div>
+      <h2 class="sec-t">The Correct Cipher<br><span class="g">For 2025+</span></h2>
+      <p class="sec-d" style="margin-bottom:20px">Signal uses AES-256-CBC. WhatsApp uses AES-256-CBC. HyperGhostChat uses AES-256-GCM. Here's why GCM is the stronger choice.</p>
+      <div class="show-item">
+        <div class="si-ico" style="background:var(--green-dim);color:var(--green)"><i class="fas fa-bolt"></i></div>
+        <div><h4>Authentication Built-In</h4><p>GCM computes an authentication tag as it encrypts. If anyone tampers with ciphertext in storage or transit, decryption fails. CBC needs a separate HMAC for this.</p></div>
+      </div>
+      <div class="show-item">
+        <div class="si-ico" style="background:var(--cyan-dim);color:var(--cyan)"><i class="fas fa-gauge-high"></i></div>
+        <div><h4>Hardware Accelerated</h4><p>AES-NI instructions accelerate GCM mode significantly. Single-pass encrypt+authenticate vs. CBC's two-pass encrypt-then-MAC.</p></div>
+      </div>
+      <div class="show-item">
+        <div class="si-ico" style="background:var(--blue-dim);color:var(--blue)"><i class="fas fa-atom"></i></div>
+        <div><h4>Quantum Resistant</h4><p>AES-256 is symmetric. Quantum computers threaten asymmetric (RSA/ECDH) via Shor's algorithm. Grover's algorithm only reduces AES-256 to 2^128 — still unbreakable.</p></div>
+      </div>
+      <div class="show-item">
+        <div class="si-ico" style="background:var(--purple-dim);color:var(--purple2)"><i class="fas fa-check"></i></div>
+        <div><h4>TLS 1.3 Standard</h4><p>GCM is the mandatory cipher suite in TLS 1.3. NIST recommended. The forward-looking standard over aging CBC mode.</p></div>
+      </div>
+    </div>
+    <div class="show-vis rv-r">
+      <div class="mock">
+        <div class="mock-bar"><div class="mock-dot r"></div><div class="mock-dot y"></div><div class="mock-dot g"></div></div>
+        <div class="mock-body">
+          <div style="margin-bottom:8px;font-weight:700;color:var(--text);font-size:10px">AES-256-GCM vs AES-256-CBC</div>
+          <div style="padding:5px 8px;background:var(--green-dim);border:1px solid var(--green-border);border-radius:5px;margin-bottom:3px"><span style="color:var(--green);font-weight:600">GCM:</span> Authenticated encryption. Tamper detection is part of the cipher.</div>
+          <div style="padding:5px 8px;background:var(--cyan-dim);border:1px solid rgba(6,182,212,.1);border-radius:5px;margin-bottom:3px"><span style="color:var(--cyan);font-weight:600">GCM:</span> Faster in hardware. Single-pass encrypt + authenticate.</div>
+          <div style="padding:5px 8px;background:var(--blue-dim);border:1px solid rgba(59,130,246,.1);border-radius:5px;margin-bottom:3px"><span style="color:var(--blue);font-weight:600">GCM:</span> Quantum-resistant. 2^128 post-quantum security.</div>
+          <div style="padding:5px 8px;background:var(--red-dim);border:1px solid rgba(239,68,68,.1);border-radius:5px;margin-bottom:3px"><span style="color:var(--red);font-weight:600">CBC:</span> No built-in auth. Needs separate HMAC. More code, more attack surface.</div>
+          <div style="padding:5px 8px;background:var(--amber-dim);border:1px solid rgba(245,158,11,.1);border-radius:5px"><span style="color:var(--amber);font-weight:600">CBC:</span> Vulnerable to padding oracle if implemented incorrectly.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- LIVE PROOF -->
+<section class="sec" id="proof">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label green"><i class="fas fa-flask"></i> Live Proof</div>
+    <h2 class="sec-t">Don't Take Our Word.<br><span class="g">Prove It In Your Browser.</span></h2>
+    <p class="sec-d ma">This uses the exact same Web Crypto API as HyperGhostChat. No data leaves this page.</p>
+  </div>
+  <div class="demo-box rv">
+    <div class="demo-steps">
+      <div class="demo-step">
+        <div class="ds-num">1</div>
+        <h4>Generate Key</h4>
+        <button onclick="proofStep1()" id="ps1Btn">Generate AES-256 Key</button>
+        <div class="ds-output" id="ps1">Click to start...</div>
+      </div>
+      <div class="demo-step">
+        <div class="ds-num">2</div>
+        <h4>Encrypt</h4>
+        <button onclick="proofStep2()" id="ps2Btn" disabled>Encrypt "Hello World"</button>
+        <div class="ds-output" id="ps2">Waiting for key...</div>
+      </div>
+      <div class="demo-step">
+        <div class="ds-num">3</div>
+        <h4>Decrypt</h4>
+        <button onclick="proofStep3()" id="ps3Btn" disabled>Decrypt Ciphertext</button>
+        <div class="ds-output" id="ps3">Waiting...</div>
+      </div>
+    </div>
+    <div class="demo-result" id="proofResult">
+      <div class="dr-label"><i class="fas fa-check-circle"></i> Proof Complete</div>
+      <div id="proofBody"></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- COMPARISON -->
+<section class="sec" id="compare">
+<div class="container">
+  <div class="rv tc">
+    <div class="sec-label purple"><i class="fas fa-scale-balanced"></i> Comparison</div>
+    <h2 class="sec-t">How It<br><span class="g">Stacks Up</span></h2>
+    <p class="sec-d ma">Different tools for different needs. Same AES-256 encryption. Different key management approaches.</p>
+  </div>
+  <div class="comp-wrap rv">
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th style="width:26%">Feature</th>
+          <th class="hgc" style="width:24%;text-align:center">
+            HyperGhostChat
+            <span class="hgc-n"><i class="fas fa-ghost" style="margin-right:4px"></i>HGC</span>
+          </th>
+          <th style="width:25%;text-align:center">Signal</th>
+          <th style="width:25%;text-align:center">WhatsApp</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="feat">Encryption</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> AES-256-GCM</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> AES-256-CBC</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> AES-256-CBC</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Per-Message Keys</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Random 256-bit</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Double Ratchet</span></td>
+          <td style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> Limited</span></td>
+        </tr>
+        <tr class="hl-row">
+          <td class="feat">Server Can Read Messages?</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> No</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> No</span></td>
+          <td style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> Backups: Yes</span></td>
+        </tr>
+        <tr class="hl-row">
+          <td class="feat">2-Layer Key Encryption?</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Yes</span></td>
+          <td style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> Different Approach</span></td>
+          <td style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> No</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Self-Hosted?</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Yes (Firebase)</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Yes</span></td>
+          <td style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> No</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Phone Number Required?</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> No</span></td>
+          <td style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> Yes</span></td>
+          <td style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> Yes</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Key Verification</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Fingerprint UI</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Safety Numbers</span></td>
+          <td style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> QR Only</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Platform</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> Web</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Multi-Platform</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Multi-Platform</span></td>
+        </tr>
+        <tr>
+          <td class="feat">Group Chats</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge r"><i class="fas fa-xmark"></i> No</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Yes</span></td>
+          <td style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> Yes</span></td>
+        </tr>
+        <tr>
+          <td class="feat">App Size</td>
+          <td class="hgc-cell" style="text-align:center"><span class="badge g"><i class="fas fa-check"></i> ~15KB</span></td>
+          <td style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> ~30MB</span></td>
+          <td style="text-align:center"><span class="badge a"><i class="fas fa-minus"></i> ~60MB</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+
+<div class="div"></div>
+
+<!-- CTA -->
+<section class="sec" style="padding:60px 0">
+<div class="container">
+  <div class="cta-box rv">
+    <h2>The Server Sees Ciphertext. Nothing Else.</h2>
+    <p>Free. No phone number. No app store. Opens in your browser in 2 seconds. The encryption chain proves itself.</p>
+    <div class="cta-acts">
+      <a href="https://aswinxks.github.io/HYPERGHOSTCHAT/" target="_blank" class="btn-p" style="padding:13px 28px;font-size:13px"><i class="fas fa-arrow-right"></i> Launch HyperGhostChat</a>
+      <a href="https://www.instagram.com/hydraxff_yt/" target="_blank" class="btn-s" style="padding:13px 28px;font-size:13px"><i class="fab fa-instagram"></i> @hydraxff_yt</a>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+<div class="container">
+<div class="footer-in">
+  <span>HyperGhostChat by <strong style="color:var(--text)">HyperSenseIndia.Technologies</strong></span>
+  <div class="footer-links">
+    <a href="https://aswinxks.github.io/HYPERGHOSTCHAT/" target="_blank">App</a>
+    <a href="https://www.instagram.com/hydraxff_yt/" target="_blank" class="ig">Instagram</a>
+  </div>
+</div>
+</div>
+</footer>
+
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastText"></span></div>
+
+<script>
+/* Scroll Progress */
+(function(){
+  var b=document.getElementById('scrollProg');
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement.scrollHeight-window.innerHeight;
+    b.style.width=(window.scrollY/h*100)+'%';
+  });
+})();
+
+/* Navbar scroll state */
+(function(){
+  var n=document.getElementById('nav');
+  window.addEventListener('scroll',function(){
+    n.classList.toggle('scrolled',window.scrollY>40);
+  });
+})();
+
+/* Scroll Reveal */
+(function(){
+  var els=document.querySelectorAll('.rv,.rv-l,.rv-r');
+  if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('vis')});return}
+  var o=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){e.target.classList.add('vis');o.unobserve(e.target)}
+    });
+  },{threshold:0.12,rootMargin:'0px 0px -40px 0px'});
+  els.forEach(function(e){o.observe(e)});
+})();
+
+/* Toast */
+function showToast(msg){
+  var t=document.getElementById('toast');
+  document.getElementById('toastText').textContent=msg;
+  t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show')},2800);
+}
+
+/* ============================================================
+   LIVE CRYPTO PROOF — Same Web Crypto API as the app
+   ============================================================ */
+var proofKey=null,proofCipher=null,proofIv=null;
+
+async function proofStep1(){
+  var btn=document.getElementById('ps1Btn'),out=document.getElementById('ps1');
+  btn.disabled=true;btn.textContent='Generating...';out.textContent='';out.classList.remove('ok');
+  try{
+    proofKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+    var raw=await crypto.subtle.exportKey('raw',proofKey);
+    var bytes=new Uint8Array(raw);
+    var hex='';
+    for(var i=0;i<Math.min(bytes.length,16);i++) hex+=bytes[i].toString(16).padStart(2,'0')+' ';
+    out.textContent='AES-256-GCM key created\n'+hex+'...';
+    out.classList.add('ok');
+    document.getElementById('ps2Btn').disabled=false;
+    showToast('256-bit AES-GCM key generated');
+  }catch(e){out.textContent='Error: '+e.message;btn.disabled=false;btn.textContent='Retry'}
+}
+
+async function proofStep2(){
+  var btn=document.getElementById('ps2Btn'),out=document.getElementById('ps2');
+  btn.disabled=true;btn.textContent='Encrypting...';out.textContent='';out.classList.remove('ok');
+  try{
+    var pt='Hello World — this proves AES-256-GCM works in your browser right now.';
+    var enc=new TextEncoder().encode(pt);
+    proofIv=crypto.getRandomValues(new Uint8Array(12));
+    var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:proofIv},proofKey,enc);
+    var ctBytes=new Uint8Array(ct);
+    var b64=btoa(String.fromCharCode.apply(null,ctBytes));
+    out.textContent='Ciphertext ('+b64.length+' chars):\n'+b64.substring(0,44)+'...';
+    out.classList.add('ok');
+    proofCipher=b64;
+    document.getElementById('ps3Btn').disabled=false;
+    showToast('Encrypted to '+b64.length+' chars of ciphertext');
+  }catch(e){out.textContent='Error: '+e.message;btn.disabled=false;btn.textContent='Retry'}
+}
+
+async function proofStep3(){
+  var btn=document.getElementById('ps3Btn'),out=document.getElementById('ps3');
+  btn.disabled=true;btn.textContent='Decrypting...';out.textContent='';out.classList.remove('ok');
+  try{
+    var s=atob(proofCipher),c=new Uint8Array(s.length);
+    for(var i=0;i<s.length;i++) c[i]=s.charCodeAt(i);
+    var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:proofIv},proofKey,c);
+    var dec=new TextDecoder().decode(pt);
+    out.textContent='Decrypted:\n"'+dec+'"';
+    out.classList.add('ok');
+    var r=document.getElementById('proofResult'),b=document.getElementById('proofBody');
+    b.innerHTML=
+      '<div style="margin-bottom:8px"><span style="color:var(--muted)">Original:</span> <span style="color:var(--text)">'+dec+'</span></div>'+
+      '<div style="margin-bottom:8px"><span style="color:var(--muted)">Ciphertext:</span> <span style="color:var(--cyan);word-break:break-all">'+proofCipher.substring(0,60)+'...</span></div>'+
+      '<div style="margin-bottom:8px"><span style="color:var(--muted)">IV (hex):</span> <span style="color:var(--amber)">'+Array.from(proofIv).map(function(b){return b.toString(16).padStart(2,'0')}).join(' ')+'</span></div>'+
+      '<div style="padding:8px 12px;background:var(--green-dim);border:1px solid var(--green-border);border-radius:6px;margin-top:10px;color:var(--green);font-size:9px;font-family:Outfit,sans-serif"><i class="fas fa-check-circle"></i> This used the exact same Web Crypto API as HyperGhostChat. The ciphertext is unreadable without the key. Now imagine the key itself is also encrypted — that\'s the 2-layer system.</div>';
+    r.classList.add('show');
+    showToast('Decryption successful — proof complete');
+  }catch(e){out.textContent='Error: '+e.message;btn.disabled=false;btn.textContent='Retry'}
+}
+
+/* Close mobile nav on link click */
+document.querySelectorAll('.nav-links a').forEach(function(l){
+  l.addEventListener('click',function(){document.getElementById('navLinks').classList.remove('open')});
+});
+</script>
+</body>
+</html>
